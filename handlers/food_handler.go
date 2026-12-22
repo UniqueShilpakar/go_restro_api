@@ -78,5 +78,97 @@ func FoodHandler(w http.ResponseWriter, r *http.Request) {
         return
     }
 
+	//put method
+	//*************************************************************
+	if r.Method == http.MethodPut{
+		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) != 3 || parts[1] != "foods"{
+			http.Error(w, "invalid url", http.StatusBadRequest)
+			return
+		}
+		id, err := strconv.Atoi(parts[2])
+		if err != nil || id <= 0 {
+			http.Error(w, "invalid food id", http.StatusBadRequest)
+			return
+		}
+		var updatedFood models.Food
+		err = json.NewDecoder(r.Body).Decode(&updatedFood)
+
+		if err != nil {
+			http.Error(w, "invalid json", http.StatusBadRequest)
+			return
+		}
+		if updatedFood.Name == "" ||
+		updatedFood.Price <= 0 ||
+		updatedFood.Category == "" {
+			http.Error(w, "invalid food details", http.StatusBadRequest)
+			return
+		}
+
+		for i, food := range foods{
+			if food.ID == id {
+				updatedFood.ID = id
+				foods[i] = updatedFood
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(updatedFood)
+				return
+			}
+		}
+		http.Error(w, "food not found", http.StatusNotFound)
+		return
+	}
+
+    //Patch handeling
+    //***************************************************************
+    if r.Method == http.MethodPatch {
+        parts := strings.Split(r.URL.Path, "/")
+        if len(parts) != 3 || parts[1] != "foods"{
+            http.Error(w, "invalid URL", http.StatusBadRequest)
+            return
+        }
+        id, err := strconv.Atoi(parts[2])
+        if err != nil || id <=0 {
+            http.Error(w, "invalid food id", http.StatusBadRequest)
+            return
+        }
+        var update models.UpdateFood
+
+        err = json.NewDecoder(r.Body).Decode(&update)
+        if err != nil {
+            http.Error(w, "Invalid JSON", http.StatusBadRequest)
+			return
+        }
+        for i, food := range foods{
+            if food.ID == id {
+
+                //updating only the fields provided
+                if update.Name != nil {
+                    if *update.Name == ""{
+                       http.Error(w, "Food name cannot be empty", http.StatusBadRequest)
+						return
+                    }
+                    foods[i].Name = *update.Name
+                }
+                if update.Price != nil {
+                    if *update.Price <= 0 {
+                        http.Error(w, "Food price must be greater than zero", http.StatusBadRequest)
+						return
+                    }
+                    foods[i].Price = *update.Price
+                }
+                if update.Category != nil {
+					if *update.Category == "" {
+						http.Error(w, "Food category cannot be empty", http.StatusBadRequest)
+						return
+					}
+					foods[i].Category = *update.Category
+				}
+               w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(foods[i])
+				return 
+            }
+        }
+    }
+
     http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
