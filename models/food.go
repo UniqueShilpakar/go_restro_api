@@ -16,3 +16,12 @@ type UpdateFood struct {
 	Price *float64 `json:"price"`
 	Category *string `json:"category"`
 }
+
+//Common API response structure 
+type ApiResponse struct {
+	Success bool `json:"success"`
+	Message string `json:"message"`
+	Data interface {} `json:"data,omitempty"`
+	//interface{}: allows Data to hold different types of values,
+	//  such as a Food, a slice of Food, or other data.
+}

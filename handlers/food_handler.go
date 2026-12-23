@@ -11,17 +11,40 @@ import (
 
 var foods []models.Food
 
+//Reuseable JSON response function 
+func writeJSON(w http.ResponseWriter, statusCode int, response models.ApiResponse){
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(statusCode)
+    json.NewEncoder(w).Encode(response)
+}
+
+
+//reuseable error response
+func writeError(w http.ResponseWriter, statusCode int, message string){
+    writeJSON(w, statusCode, models.ApiResponse{
+        Success: false,
+        Message: message,
+    })
+}
+
+//main food handler
+//-----------------------------------------------------------------
 func FoodHandler(w http.ResponseWriter, r *http.Request) {
 
     // GET: Retrieve all foods
+    //====================================================================
     if r.Method == http.MethodGet && r.URL.Path == "/foods" {
 
-        w.Header().Set("Content-Type", "application/json")
-        json.NewEncoder(w).Encode(foods)
+      writeJSON(w, http.StatusOK, models.ApiResponse{
+        Success: true,
+        Message: "foods recieved succesfully",
+        Data: foods,
+      })
         return
     }
 
     // GET: Retrieve food by ID
+    //------------------------------------------------------------------
     if r.Method == http.MethodGet && r.URL.Path != "/foods" {
 
         parts := strings.Split(r.URL.Path, "/")
@@ -41,18 +64,21 @@ func FoodHandler(w http.ResponseWriter, r *http.Request) {
         for _, food := range foods {
 
             if food.ID == id {
-
-                w.Header().Set("Content-Type", "application/json")
-                json.NewEncoder(w).Encode(food)
+                writeJSON(w, http.StatusOK, models.ApiResponse{
+                    Success: true,
+                    Message: "food retreived succesfully",
+                    Data: food,
+                })
                 return
             }
         }
 
-        http.Error(w, "Food not found", http.StatusNotFound)
+        writeError(w, http.StatusNotFound, "Food not found")
         return
     }
 
     // POST: Create new food
+    //***************************************************************************
     if r.Method == http.MethodPost && r.URL.Path == "/foods" {
 
         var food models.Food
@@ -72,9 +98,11 @@ func FoodHandler(w http.ResponseWriter, r *http.Request) {
         food.ID = len(foods) + 1
         foods = append(foods, food)
 
-        w.Header().Set("Content-Type", "application/json")
-        w.WriteHeader(http.StatusCreated)
-        json.NewEncoder(w).Encode(food)
+        writeJSON(w, http.StatusOK, models.ApiResponse{
+            Success: true,
+            Message: "food created succesfully",
+            Data: food,
+        })
         return
     }
 
@@ -109,8 +137,13 @@ func FoodHandler(w http.ResponseWriter, r *http.Request) {
 			if food.ID == id {
 				updatedFood.ID = id
 				foods[i] = updatedFood
-				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(updatedFood)
+				
+                
+                writeJSON(w, http.StatusOK,models.ApiResponse{
+                    Success: true,
+                    Message: "food updated sucesfully",
+                    Data: updatedFood,
+                })
 				return
 			}
 		}
@@ -163,8 +196,11 @@ func FoodHandler(w http.ResponseWriter, r *http.Request) {
 					}
 					foods[i].Category = *update.Category
 				}
-               w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(foods[i])
+               writeJSON(w, http.StatusOK, models.ApiResponse{
+                Success: true,
+                Message: "food partially updated succesfully",
+                Data: foods[i],
+               })
 				return 
             }
         }
