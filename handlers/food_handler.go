@@ -1,210 +1,328 @@
-
 package handlers
 
 import (
-    "encoding/json"
-    "net/http"
-    "restro-backend/models"
-    "strconv"
-    "strings"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	//"net/url"
+	"restro-backend/database"
+	"restro-backend/models"
+	"strconv"
+	"strings"
 )
 
 var foods []models.Food
 
-//Reuseable JSON response function 
-func writeJSON(w http.ResponseWriter, statusCode int, response models.ApiResponse){
-    w.Header().Set("Content-Type", "application/json")
-    w.WriteHeader(statusCode)
-    json.NewEncoder(w).Encode(response)
+// Reuseable JSON response function
+func writeJSON(w http.ResponseWriter, statusCode int, response models.ApiResponse) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(response)
 }
 
-
-//reuseable error response
-func writeError(w http.ResponseWriter, statusCode int, message string){
-    writeJSON(w, statusCode, models.ApiResponse{
-        Success: false,
-        Message: message,
-    })
+// reuseable error response
+func writeError(w http.ResponseWriter, statusCode int, message string) {
+	writeJSON(w, statusCode, models.ApiResponse{
+		Success: false,
+		Message: message,
+	})
 }
 
-//main food handler
-//-----------------------------------------------------------------
+// main food handler
+// -----------------------------------------------------------------
 func FoodHandler(w http.ResponseWriter, r *http.Request) {
 
-    // GET: Retrieve all foods
-    //====================================================================
-    if r.Method == http.MethodGet && r.URL.Path == "/foods" {
+	// GET: Retrieve all foods
+	//====================================================================
+	if r.Method == http.MethodGet && r.URL.Path == "/foods" {
 
-      writeJSON(w, http.StatusOK, models.ApiResponse{
-        Success: true,
-        Message: "foods recieved succesfully",
-        Data: foods,
-      })
-        return
-    }
+		rows, err := database.DB.Query(
+			"SELECT id, name, price, category FROM foods",
+		)
 
-    // GET: Retrieve food by ID
-    //------------------------------------------------------------------
-    if r.Method == http.MethodGet && r.URL.Path != "/foods" {
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to retrieve foods")
+			return
+		}
+		defer rows.Close()
 
-        parts := strings.Split(r.URL.Path, "/")
+		var foods []models.Food
 
-        if len(parts) != 3 || parts[1] != "foods" {
-            http.Error(w, "Invalid URL", http.StatusBadRequest)
-            return
-        }
+		for rows.Next() {
+			var food models.Food
 
-        id, err := strconv.Atoi(parts[2])
+			err := rows.Scan(
+				&food.ID,
+				&food.Name,
+				&food.Price,
+				&food.Category,
+			)
 
-        if err != nil || id <= 0 {
-            http.Error(w, "Invalid food ID", http.StatusBadRequest)
-            return
-        }
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "Failed to read food data")
+				return
+			}
 
-        for _, food := range foods {
+			foods = append(foods, food)
+		}
 
-            if food.ID == id {
-                writeJSON(w, http.StatusOK, models.ApiResponse{
-                    Success: true,
-                    Message: "food retreived succesfully",
-                    Data: food,
-                })
-                return
-            }
-        }
+		// Check for errors encountered during row iteration
+		if err := rows.Err(); err != nil {
+			writeError(w, http.StatusInternalServerError, "Error while reading foods")
+			return
+		}
 
-        writeError(w, http.StatusNotFound, "Food not found")
-        return
-    }
+		writeJSON(w, http.StatusOK, models.ApiResponse{
+			Success: true,
+			Message: "Foods retrieved successfully",
+			Data:    foods,
+		})
+		return
+	}
 
-    // POST: Create new food
-    //***************************************************************************
-    if r.Method == http.MethodPost && r.URL.Path == "/foods" {
+	//GET: Retrieve food by id
+	//==============================================================================
 
-        var food models.Food
+	if r.Method == http.MethodGet && r.URL.Path != "/foods" {
+		parts := strings.Split(r.URL.Path, "/")
 
-        err := json.NewDecoder(r.Body).Decode(&food)
+		if len(parts) != 3 || parts[1] != "foods" {
+			writeError(w, http.StatusBadRequest, "invalid url")
+			return
+		}
+		id, err := strconv.Atoi(parts[2])
 
-        if err != nil {
-            http.Error(w, "Invalid JSON", http.StatusBadRequest)
-            return
-        }
+		if err != nil || id <= 0 {
+			writeError(w, http.StatusBadRequest, "Invalid food ID")
+			return
+		}
+		var food models.Food
 
-        if food.Name == "" || food.Price <= 0 {
-            http.Error(w, "Invalid food details", http.StatusBadRequest)
-            return
-        }
+		err = database.DB.QueryRow(
+			"SELECT id, name, price, category FROM foods WHERE id = ?",
+			id,
+		).Scan(
+			&food.ID,
+			&food.Name,
+			&food.Price,
+			&food.Category,
+		)
+		if err == sql.ErrNoRows {
+			writeError(w, http.StatusNotFound, "Food not found")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to retrieve food")
+			return
+		}
 
-        food.ID = len(foods) + 1
-        foods = append(foods, food)
+		writeJSON(w, http.StatusOK, models.ApiResponse{
+			Success: true,
+			Message: "Food retrieved successfully",
+			Data:    food,
+		})
+		return
+	}
+	// POST: Create new food
+	//***************************************************************************
+	if r.Method == http.MethodPost && r.URL.Path == "/foods" {
 
-        writeJSON(w, http.StatusOK, models.ApiResponse{
-            Success: true,
-            Message: "food created succesfully",
-            Data: food,
-        })
-        return
-    }
+		var food models.Food
+
+		err := json.NewDecoder(r.Body).Decode(&food)
+
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid JSON")
+			return
+		}
+		if food.Name == "" || food.Price <= 0 || food.Category == "" {
+			writeError(w, http.StatusBadRequest, "Invalid Food details")
+			return
+		}
+		result, err := database.DB.Exec(
+			"INSERT INTO foods (name, price, category) VALUES (?, ?, ?)",
+			food.Name,
+			food.Price,
+			food.Category,
+		)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to create food")
+			return
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to get food ID")
+			return
+		}
+
+		food.ID = int(id)
+
+		writeJSON(w, http.StatusOK, models.ApiResponse{
+			Success: true,
+			Message: "food created succesfully",
+			Data:    food,
+		})
+		return
+	}
 
 	//put method
 	//*************************************************************
-	if r.Method == http.MethodPut{
+	if r.Method == http.MethodPut {
 		parts := strings.Split(r.URL.Path, "/")
-		if len(parts) != 3 || parts[1] != "foods"{
-			http.Error(w, "invalid url", http.StatusBadRequest)
+		if len(parts) != 3 || parts[1] != "foods" {
+			writeError(w, http.StatusBadRequest, "invalid url")
 			return
 		}
 		id, err := strconv.Atoi(parts[2])
 		if err != nil || id <= 0 {
-			http.Error(w, "invalid food id", http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "Invalid food ID")
 			return
 		}
 		var updatedFood models.Food
 		err = json.NewDecoder(r.Body).Decode(&updatedFood)
 
 		if err != nil {
-			http.Error(w, "invalid json", http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "Invalid JSON")
 			return
 		}
 		if updatedFood.Name == "" ||
-		updatedFood.Price <= 0 ||
-		updatedFood.Category == "" {
-			http.Error(w, "invalid food details", http.StatusBadRequest)
+			updatedFood.Price <= 0 ||
+			updatedFood.Category == "" {
+			writeError(w, http.StatusBadRequest, "Invalid food details")
 			return
 		}
 
-		for i, food := range foods{
-			if food.ID == id {
-				updatedFood.ID = id
-				foods[i] = updatedFood
-				
-                
-                writeJSON(w, http.StatusOK,models.ApiResponse{
-                    Success: true,
-                    Message: "food updated sucesfully",
-                    Data: updatedFood,
-                })
-				return
-			}
+		result, err := database.DB.Exec(
+			`UPDATE foods
+         SET name = ?, price = ?, category = ?
+         WHERE id = ?`,
+			updatedFood.Name,
+			updatedFood.Price,
+			updatedFood.Category,
+			id,
+		)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to  updates foods")
+			return
 		}
-		http.Error(w, "food not found", http.StatusNotFound)
+
+		affected, err := result.RowsAffected()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to check updates")
+			return
+		}
+		if affected == 0 {
+			writeError(w, http.StatusNotFound, "Food not found")
+			return
+		}
+		updatedFood.ID = id
+
+		writeJSON(w, http.StatusOK, models.ApiResponse{
+			Success: true,
+			Message: "Food updated successfully",
+			Data:    updatedFood,
+		})
 		return
 	}
 
-    //Patch handeling
-    //***************************************************************
-    if r.Method == http.MethodPatch {
-        parts := strings.Split(r.URL.Path, "/")
-        if len(parts) != 3 || parts[1] != "foods"{
-            http.Error(w, "invalid URL", http.StatusBadRequest)
-            return
-        }
-        id, err := strconv.Atoi(parts[2])
-        if err != nil || id <=0 {
-            http.Error(w, "invalid food id", http.StatusBadRequest)
-            return
-        }
-        var update models.UpdateFood
+	//Patch handeling
+	//***************************************************************
 
-        err = json.NewDecoder(r.Body).Decode(&update)
-        if err != nil {
-            http.Error(w, "Invalid JSON", http.StatusBadRequest)
+	if r.Method == http.MethodPatch {
+
+		parts := strings.Split(r.URL.Path, "/")
+
+		if len(parts) != 3 || parts[1] != "foods" {
+			writeError(w, http.StatusBadRequest, "Invalid URL")
 			return
-        }
-        for i, food := range foods{
-            if food.ID == id {
+		}
 
-                //updating only the fields provided
-                if update.Name != nil {
-                    if *update.Name == ""{
-                       http.Error(w, "Food name cannot be empty", http.StatusBadRequest)
-						return
-                    }
-                    foods[i].Name = *update.Name
-                }
-                if update.Price != nil {
-                    if *update.Price <= 0 {
-                        http.Error(w, "Food price must be greater than zero", http.StatusBadRequest)
-						return
-                    }
-                    foods[i].Price = *update.Price
-                }
-                if update.Category != nil {
-					if *update.Category == "" {
-						http.Error(w, "Food category cannot be empty", http.StatusBadRequest)
-						return
-					}
-					foods[i].Category = *update.Category
-				}
-               writeJSON(w, http.StatusOK, models.ApiResponse{
-                Success: true,
-                Message: "food partially updated succesfully",
-                Data: foods[i],
-               })
-				return 
-            }
-        }
-    }
+		id, err := strconv.Atoi(parts[2])
+		if err != nil || id <= 0 {
+			writeError(w, http.StatusBadRequest, "Invalid food ID")
+			return
+		}
 
-    http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		var update models.UpdateFood
+
+		err = json.NewDecoder(r.Body).Decode(&update)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid JSON")
+			return
+		}
+
+		// Get existing food
+		var food models.Food
+
+		err = database.DB.QueryRow(
+			"SELECT id, name, price, category FROM foods WHERE id = ?",
+			id,
+		).Scan(
+			&food.ID,
+			&food.Name,
+			&food.Price,
+			&food.Category,
+		)
+
+		if err == sql.ErrNoRows {
+			writeError(w, http.StatusNotFound, "Food not found")
+			return
+		}
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to retrieve food")
+			return
+		}
+
+		// Update only supplied fields
+		if update.Name != nil {
+			if *update.Name == "" {
+				writeError(w, http.StatusBadRequest, "Food name cannot be empty")
+				return
+			}
+			food.Name = *update.Name
+		}
+
+		if update.Price != nil {
+			if *update.Price <= 0 {
+				writeError(w, http.StatusBadRequest, "Food price must be greater than zero")
+				return
+			}
+			food.Price = *update.Price
+		}
+
+		if update.Category != nil {
+			if *update.Category == "" {
+				writeError(w, http.StatusBadRequest, "Food category cannot be empty")
+				return
+			}
+			food.Category = *update.Category
+		}
+
+		// Save changes to SQLite
+		_, err = database.DB.Exec(
+			`UPDATE foods
+         SET name = ?, price = ?, category = ?
+         WHERE id = ?`,
+			food.Name,
+			food.Price,
+			food.Category,
+			id,
+		)
+
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to update food")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, models.ApiResponse{
+			Success: true,
+			Message: "Food partially updated successfully",
+			Data:    food,
+		})
+		return
+	}
+
+	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
