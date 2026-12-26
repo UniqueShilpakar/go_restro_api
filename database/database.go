@@ -40,7 +40,7 @@ func ConnectDB() {
     }
 
     log.Println("Foods table ready!")
-
+//====================================================
 	categoryQuery := `
 CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,4 +55,43 @@ if err != nil {
 }
 
 log.Println("Categories table ready!")
+
+//=============================================================================
+	// Create orders table
+	orderQuery := `
+	CREATE TABLE IF NOT EXISTS orders (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		total_amount REAL NOT NULL DEFAULT 0,
+		status TEXT NOT NULL DEFAULT 'pending',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+	`
+
+	_, err = DB.Exec(orderQuery)
+	if err != nil {
+		log.Fatal("Failed to create orders table:", err)
+	}
+
+	log.Println("Orders table ready!")
+
+	// Create order_items table
+	orderItemQuery := `
+	CREATE TABLE IF NOT EXISTS order_items (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		order_id INTEGER NOT NULL,
+		food_id INTEGER NOT NULL,
+		quantity INTEGER NOT NULL,
+		price REAL NOT NULL,
+		FOREIGN KEY (order_id) REFERENCES orders(id),
+		FOREIGN KEY (food_id) REFERENCES foods(id)
+	);
+	`
+
+	_, err = DB.Exec(orderItemQuery)
+	if err != nil {
+		log.Fatal("Failed to create order_items table:", err)
+	}
+
+	log.Println("Order items table ready!")
+
 }
