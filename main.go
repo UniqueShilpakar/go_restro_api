@@ -22,6 +22,7 @@ func main() {
     // Food routes
     http.HandleFunc("/foods", handlers.FoodHandler)
     http.HandleFunc("/foods/", handlers.FoodHandler)
+	http.HandleFunc("/categories", handlers.CategoryHandler)
 
     fmt.Println("Server is running at http://localhost:8080")
 
