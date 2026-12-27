@@ -28,6 +28,7 @@ func main() {
 
     // Order routes
 http.HandleFunc("/orders", handlers.OrderHandler)
+http.HandleFunc("/orders/", handlers.OrderHandler)
 
     fmt.Println("Server is running at http://localhost:8080")
 
