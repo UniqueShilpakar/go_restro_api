@@ -12,7 +12,7 @@ import (
 
 //GET AND POST categories
 //=======================================================
-func CategoryHandler(w http.ResponseWriter, r *http.Request){
+func CategoryHandler(w http.ResponseWriter, r *http.Request) {
 	//GET All category
 	//*****************************************************
 	if r.Method == http.MethodGet && r.URL.Path == "/categories" {
@@ -25,9 +25,8 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 		}
 		defer rows.Close()
 
-		
-		var categories []models.Category 
-		for rows.Next(){
+		var categories []models.Category
+		for rows.Next() {
 			var category models.Category
 			err := rows.Scan(
 				&category.ID,
@@ -47,7 +46,7 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 		writeJSON(w, http.StatusOK, models.ApiResponse{
 			Success: true,
 			Message: "category retrieved succesfully",
-			Data: categories,
+			Data:    categories,
 		})
 		return
 	}
@@ -55,9 +54,9 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 	// GET: Retrieve category by ID
 	//------------------------------------------------------------------------
 
-	if r.Method == http.MethodGet && r.URL.Path != "/categories"{
+	if r.Method == http.MethodGet && r.URL.Path != "/categories" {
 		parts := strings.Split(r.URL.Path, "/")
-		if len(parts) != 3 || parts[1] != "categories"{
+		if len(parts) != 3 || parts[1] != "categories" {
 			writeError(w, http.StatusBadRequest, "Invalid Url")
 			return
 		}
@@ -76,7 +75,7 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 			&category.Name,
 			&category.Description,
 		)
-			if err == sql.ErrNoRows {
+		if err == sql.ErrNoRows {
 			writeError(w, http.StatusNotFound, "Category not found")
 			return
 		}
@@ -91,17 +90,17 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 		})
 		return
 	}
-	
-	//Post : creting a new category 
+
+	//Post : creting a new category
 	//-----------------------------------------------------------------------
-	if r.Method == http.MethodPost && r.URL.Path == "/categories"{
+	if r.Method == http.MethodPost && r.URL.Path == "/categories" {
 		var category models.Category
 		err := json.NewDecoder(r.Body).Decode(&category)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "Invalid JSON")
 			return
 		}
-		if category.Name == ""{
+		if category.Name == "" {
 			writeError(w, http.StatusBadRequest, "category name is required")
 			return
 		}
@@ -110,7 +109,7 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 			category.Name,
 			category.Description,
 		)
-	if err != nil {
+		if err != nil {
 			writeError(w, http.StatusConflict, "Category already exists or could not be created")
 			return
 		}
@@ -196,7 +195,6 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-
 	// PATCH: Partially update category
 	//=========================================================================
 	if r.Method == http.MethodPatch {
@@ -279,8 +277,6 @@ func CategoryHandler(w http.ResponseWriter, r *http.Request){
 		})
 		return
 	}
-
-
 
 	writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 }

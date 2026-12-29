@@ -9,6 +9,7 @@ type Order struct {
 	Status      string      `json:"status"`
 	CreatedAt   time.Time   `json:"created_at,omitempty"`
 	Items       []OrderItem `json:"items,omitempty"`
+	TableID     *int        `json:"table_id,omitempty"`
 }
 
 // OrderItem represents one food item inside an order.
@@ -24,7 +25,8 @@ type OrderItem struct {
 
 // CreateOrderRequest represents the JSON received from the API.
 type CreateOrderRequest struct {
-	Items []OrderItem `json:"items"`
+	Items   []OrderItem `json:"items"`
+	TableID int         `json:"table_id"`
 }
 
 /*

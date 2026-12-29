@@ -7,6 +7,6 @@ type ResturantTable struct {
 	Status      string `json:"status"`
 }
 type UpdateTable struct {
-    Capacity *int    `json:"capacity"`
-    Status   *string `json:"status"`
+	Capacity *int    `json:"capacity"`
+	Status   *string `json:"status"`
 }
