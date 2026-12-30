@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -6,6 +7,7 @@ import (
 
 	"restro-backend/database"
 	"restro-backend/handlers"
+	"restro-backend/middleware"
 )
 
 func main() {
@@ -13,24 +15,45 @@ func main() {
 	// Connect to SQLite
 	database.ConnectDB()
 
-	// Health check
+	// Public routes (JWT not required)
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "Restaurant backend is running")
 	})
 
-	// Food routes
-	http.HandleFunc("/foods", handlers.FoodHandler)
-	http.HandleFunc("/foods/", handlers.FoodHandler)
+	http.HandleFunc("/register", handlers.RegisterHandler)
+	http.HandleFunc("/login", handlers.LoginHandler)
 
-	http.HandleFunc("/categories", handlers.CategoryHandler)
-	http.HandleFunc("/categories/", handlers.CategoryHandler)
+	// Protected Food routes
+	http.Handle("/foods", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.FoodHandler),
+	))
+	http.Handle("/foods/", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.FoodHandler),
+	))
 
-	// Order routes
-	http.HandleFunc("/orders", handlers.OrderHandler)
-	http.HandleFunc("/orders/", handlers.OrderHandler)
+	// Protected Category routes
+	http.Handle("/categories", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.CategoryHandler),
+	))
+	http.Handle("/categories/", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.CategoryHandler),
+	))
 
-	http.HandleFunc("/tables", handlers.TableHandler)
-	http.HandleFunc("/tables/", handlers.TableHandler)
+	// Protected Order routes
+	http.Handle("/orders", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.OrderHandler),
+	))
+	http.Handle("/orders/", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.OrderHandler),
+	))
+
+	// Protected Table routes
+	http.Handle("/tables", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.TableHandler),
+	))
+	http.Handle("/tables/", middleware.AuthMiddleware(
+		http.HandlerFunc(handlers.TableHandler),
+	))
 
 	fmt.Println("Server is running at http://localhost:8080")
 

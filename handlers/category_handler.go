@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-//GET AND POST categories
-//=======================================================
+// GET AND POST categories
+// =======================================================
 func CategoryHandler(w http.ResponseWriter, r *http.Request) {
 	//GET All category
 	//*****************************************************

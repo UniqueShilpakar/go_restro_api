@@ -1,6 +1,6 @@
 package models
 
-//defining the structure of a food object.
+// defining the structure of a food object.
 type Food struct {
 	ID       int     `json:"id"`
 	Name     string  `json:"name"`
@@ -8,8 +8,8 @@ type Food struct {
 	Category string  `json:"category"`
 }
 
-//used for partial updates (PATCH)
-//PATCH needs to distinguish between a field that was not sent (nil)
+// used for partial updates (PATCH)
+// PATCH needs to distinguish between a field that was not sent (nil)
 // and a field that was sent with a zero value.
 type UpdateFood struct {
 	Name     *string  `json:"name"`
@@ -17,7 +17,7 @@ type UpdateFood struct {
 	Category *string  `json:"category"`
 }
 
-//Common API response structure
+// Common API response structure
 type ApiResponse struct {
 	Success bool        `json:"success"`
 	Message string      `json:"message"`

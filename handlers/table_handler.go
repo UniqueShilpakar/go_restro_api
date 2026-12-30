@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-//table handles table API request
+// table handles table API request
 func TableHandler(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Path != "/tables" && r.URL.Path != "/tables/" {
@@ -40,8 +40,8 @@ func TableHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-//creating a new resturant table
-//==============================================================
+// creating a new resturant table
+// ==============================================================
 func createTable(w http.ResponseWriter, r *http.Request) {
 	var table models.ResturantTable
 
@@ -86,7 +86,7 @@ func createTable(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-//retrieve all resturant tables
+// retrieve all resturant tables
 func getTables(w http.ResponseWriter, r *http.Request) {
 	rows, err := database.DB.Query(`
 		SELECT id, table_number, capacity, status
@@ -171,8 +171,8 @@ func getTableByID(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-//patch
-//====================================================
+// patch
+// ====================================================
 func updateTable(w http.ResponseWriter, r *http.Request) {
 
 	parts := strings.Split(r.URL.Path, "/")
